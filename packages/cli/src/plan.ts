@@ -51,6 +51,7 @@ import {
 import { narrateContext } from "substrate";
 import { parseFlag } from "./flags.ts";
 import type { CommandResult } from "./main.ts";
+import { removeLandedWorktrees } from "./removeLandedWorktrees.ts";
 import { substrateClientForRepository } from "./repositoryOrigin.ts";
 
 const USAGE =
@@ -258,6 +259,15 @@ export async function runInterlockPlan(
     if (isErr(approvalRefusal)) {
       return { exitCode: 1, message: approvalRefusal.error };
     }
+
+    await removeLandedWorktrees({
+      repoRoot,
+      worktreeRoot: localConfig.value.worktreeRoot,
+      projection: ledger.projection(),
+      nowWallMs: clock.now().wallMs,
+      atHand: { graph, node },
+      narrate,
+    });
 
     if (parsedContextScope.value !== undefined) {
       const missingSelectedPath = untrackedContextScopePath(

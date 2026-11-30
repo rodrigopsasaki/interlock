@@ -68,7 +68,13 @@ export type {
   Position,
   PositionNode,
 } from "./position.ts";
-export { approvalState, clearedHeadsOf, POSITION_SHAPE, positionOf } from "./position.ts";
+export {
+  approvalState,
+  clearedHeadFor,
+  clearedHeadsOf,
+  POSITION_SHAPE,
+  positionOf,
+} from "./position.ts";
 export type { PositionGate, PositionGateState } from "./positionGate.ts";
 export { positionGate } from "./positionGate.ts";
 export type { ReceiptSummary } from "./receiptSummary.ts";
@@ -81,6 +87,7 @@ export {
   findRepoRoot,
   graphFilePath,
   sharedJournalDirectory,
+  sharedRootDirectory,
 } from "./root.ts";
 export type { RuntimeAttempt } from "./runtimeAttempts.ts";
 export { lastAttemptByRuntimeName } from "./runtimeAttempts.ts";

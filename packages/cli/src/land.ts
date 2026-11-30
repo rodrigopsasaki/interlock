@@ -36,6 +36,7 @@ import {
 } from "runner";
 import { parseFlagValue } from "./flags.ts";
 import type { CommandResult } from "./main.ts";
+import { removeLandedWorktrees } from "./removeLandedWorktrees.ts";
 
 const DEFAULT_TEST_WORKERS = 4;
 const DEFAULT_HEAP_MB = 4096;
@@ -283,13 +284,23 @@ export async function runInterlockLand(
   if (isErr(suites)) return { exitCode: 1, message: `land: ${suites.error}` };
 
   const journal = await sharedJournalDirectory(repoRoot);
-  const ledger = await createLedger({ clock: createSystemClock(), directory: journal });
+  const clock = createSystemClock();
+  const ledger = await createLedger({ clock, directory: journal });
   if (isErr(ledger)) return { exitCode: 1, message: `${journal}: could not read the ledger.` };
   try {
     const projection = ledger.value.projection();
     const nodeView = projection.nodes.get(nodeKey({ graph, id: node }));
     const head = clearedHead(graph, node, nodeView?.outcome, projection);
     if (isErr(head)) return { exitCode: 1, message: `interlock land: ${head.error}.` };
+
+    await removeLandedWorktrees({
+      repoRoot,
+      worktreeRoot: localConfig.value.worktreeRoot,
+      projection,
+      nowWallMs: clock.now().wallMs,
+      atHand: { graph, node },
+      narrate,
+    });
 
     const machineResult =
       options.machine === undefined ? await resolveMachine(repoRoot) : ok(options.machine);
