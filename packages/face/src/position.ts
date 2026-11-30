@@ -83,7 +83,7 @@ function nodeGates(
   );
 }
 
-function clearedHeadFor(
+export function clearedHeadFor(
   graph: string,
   node: string,
   cleared: Extract<Outcome, { kind: "cleared" }>,

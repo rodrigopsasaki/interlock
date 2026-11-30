@@ -455,6 +455,41 @@ export function removeWorktree(repoRoot: string, path: string): Result<void, Wor
   return isOk(removed) ? ok(undefined) : removed;
 }
 
+export interface ListedWorktree {
+  readonly path: string;
+  readonly branch: string | undefined;
+}
+
+const BRANCH_REF_PREFIX = "refs/heads/";
+
+export function listWorktrees(
+  repoRoot: string,
+): Result<readonly ListedWorktree[], WorktreeRefusal> {
+  const listed = git(repoRoot, ["worktree", "list", "--porcelain"]);
+  if (isErr(listed)) return listed;
+  return ok(
+    listed.value.split("\n\n").flatMap((block) => {
+      const lines = block.split("\n");
+      const path = lines.find((line) => line.startsWith("worktree "))?.slice("worktree ".length);
+      const ref = lines.find((line) => line.startsWith("branch "))?.slice("branch ".length);
+      if (path === undefined) return [];
+      return [
+        {
+          path,
+          branch: ref?.startsWith(BRANCH_REF_PREFIX)
+            ? ref.slice(BRANCH_REF_PREFIX.length)
+            : undefined,
+        },
+      ];
+    }),
+  );
+}
+
+export function removeCleanWorktree(repoRoot: string, path: string): Result<void, WorktreeRefusal> {
+  const removed = git(repoRoot, ["worktree", "remove", path]);
+  return isOk(removed) ? ok(undefined) : removed;
+}
+
 export function withAutoMaintenanceDisabled(base: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const declared = Number.parseInt(base["GIT_CONFIG_COUNT"] ?? "0", 10);
   const next = Number.isInteger(declared) && declared > 0 ? declared : 0;

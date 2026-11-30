@@ -68,9 +68,13 @@ function gitOutput(repoRoot: string, args: readonly string[]): Promise<string> {
   });
 }
 
-export async function sharedJournalDirectory(repoRoot: string): Promise<string> {
+export async function sharedRootDirectory(repoRoot: string): Promise<string> {
   const commonDir = await gitOutput(repoRoot, ["rev-parse", "--git-common-dir"]);
-  const journalDirectory = join(dirname(resolve(repoRoot, commonDir)), ".interlock", "ledger");
+  return dirname(resolve(repoRoot, commonDir));
+}
+
+export async function sharedJournalDirectory(repoRoot: string): Promise<string> {
+  const journalDirectory = join(await sharedRootDirectory(repoRoot), ".interlock", "ledger");
   refuseForbiddenRepository(repoRoot, journalDirectory);
   return journalDirectory;
 }

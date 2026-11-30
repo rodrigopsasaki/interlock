@@ -272,6 +272,7 @@ export {
 export type { SessionInheritance } from "./sessionRange.ts";
 export { findInheritedSessionStart } from "./sessionRange.ts";
 export {
+  keepScreenSnapshot,
   lastNonEmptyLine,
   screenPath,
   writeScreenSnapshot,
@@ -293,7 +294,12 @@ export {
   type TmuxCommandRunner,
 } from "./tmux/adapter.ts";
 export { renderWalkSection, withWalkSection } from "./walkSection.ts";
-export type { MainBranch, WorktreeOutcome, WorktreeRefusal } from "./worktree.ts";
+export type {
+  ListedWorktree,
+  MainBranch,
+  WorktreeOutcome,
+  WorktreeRefusal,
+} from "./worktree.ts";
 export {
   baseHoldsGraph,
   commitBriefIfChanged,
@@ -301,8 +307,10 @@ export {
   ensureNodeWorktree,
   explainWorktreeRefusal,
   isCommittedAtHead,
+  listWorktrees,
   mainBranchOf,
   mainChangesSince,
+  removeCleanWorktree,
   removeWorktree,
   uncommittedPaths,
 } from "./worktree.ts";

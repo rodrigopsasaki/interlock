@@ -25,6 +25,7 @@ import { runNodeReset } from "../src/node/reset.ts";
 import { runInterlockRun } from "../src/run.ts";
 import { runInterlockSweep } from "../src/sweep.ts";
 import { commitAll, commitPath, gitInitFixture } from "./graph/gitFixture.ts";
+import { addNodeWorktree, commitFile, landByAncestry, recordNode } from "./support/landedNode.ts";
 import { slowIntegration } from "./support/slowIntegration.ts";
 
 const runsRoot = join(import.meta.dirname, ".runs");
@@ -867,6 +868,50 @@ describe("interlock run", () => {
     }
     expect(read.value.frontMatter.runner.kind).toBe("worktree");
     expect(read.value.body).toContain("# brief");
+  }, 30_000);
+
+  it("removes a landed sibling's worktree before it creates its own, leaving the run's result as it was", async () => {
+    const cwd = fixture({ ignoreWorktrees: true });
+    await approve(cwd);
+    const sibling = addNodeWorktree(cwd, "demo", "landed");
+    const head = commitFile(sibling.path, "landed.txt", "landed\n");
+    await recordNode(cwd, sibling, head, "cleared", "lapsed");
+    landByAncestry(cwd, sibling);
+
+    const lines: string[] = [];
+    const result = await runInterlockRun(["demo", "a"], {
+      cwd,
+      clock: createControlledClock(),
+      runtime: stubRuntime(),
+      narrate: (line) => lines.push(line),
+    });
+
+    expect(result.exitCode).toBe(0);
+    expect(lines).toContain("worktree demo/landed removed: cleared and on main");
+    expect(existsSync(sibling.path)).toBe(false);
+    expect(existsSync(join(cwd, ".worktrees", "a"))).toBe(true);
+  }, 30_000);
+
+  it("narrates a refusal to remove a landed sibling's worktree without changing the run's result", async () => {
+    const cwd = fixture({ ignoreWorktrees: true });
+    await approve(cwd);
+    const sibling = addNodeWorktree(cwd, "demo", "landed");
+    const head = commitFile(sibling.path, "landed.txt", "landed\n");
+    await recordNode(cwd, sibling, head, "cleared", "lapsed");
+    landByAncestry(cwd, sibling);
+    writeFileSync(join(sibling.path, "scratch.txt"), "still working\n");
+
+    const lines: string[] = [];
+    const result = await runInterlockRun(["demo", "a"], {
+      cwd,
+      clock: createControlledClock(),
+      runtime: stubRuntime(),
+      narrate: (line) => lines.push(line),
+    });
+
+    expect(result.exitCode).toBe(0);
+    expect(lines.some((line) => line.startsWith("worktree demo/landed kept: "))).toBe(true);
+    expect(existsSync(join(sibling.path, "scratch.txt"))).toBe(true);
   }, 30_000);
 
   it("narrates each step to stdout as it happens, ending on the agent's screen at judgement", async () => {

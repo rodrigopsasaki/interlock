@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createSystemClock } from "@phyxiusjs/clock";
@@ -11,6 +11,7 @@ import { createFixtureEnvironment } from "../../runner/src/fixtureEnv.ts";
 import { runInterlockLand } from "../src/land.ts";
 import { run } from "../src/main.ts";
 import { initFixtureRepositoryWithIdentity } from "./support/gitFixture.ts";
+import { addNodeWorktree, commitFile, landByAncestry, recordNode } from "./support/landedNode.ts";
 
 const runsRoot = tmpdir();
 mkdirSync(runsRoot, { recursive: true });
@@ -151,5 +152,41 @@ describe("interlock land", () => {
     expect(narrated.some((line) => line.includes("land/demo/a"))).toBe(true);
     expect(result.message).toMatch(/^land\/demo\/a: [0-9a-f]{40} \(signatures: G\)$/);
     expect(readFileSync(join(root, ".git", "HEAD"), "utf8")).toContain("refs/heads/main");
+  });
+
+  it("removes a landed sibling's worktree while it lands its own node, and a refusal leaves the result as it was", async () => {
+    const root = repository();
+    await clearNode(root);
+    const gone = addNodeWorktree(root, "demo", "gone");
+    await recordNode(root, gone, commitFile(gone.path, "gone.txt", "gone\n"), "cleared", "lapsed");
+    const busy = addNodeWorktree(root, "demo", "busy");
+    await recordNode(root, busy, commitFile(busy.path, "busy.txt", "busy\n"), "cleared", "lapsed");
+    landByAncestry(root, gone);
+    landByAncestry(root, busy);
+    writeFileSync(join(busy.path, "scratch.txt"), "still working\n");
+
+    const fixture = createFixtureEnvironment({ baseEnv: process.env });
+    const narrated: string[] = [];
+    const result = await runInterlockLand(["demo", "a"], {
+      cwd: root,
+      machine: { env: {}, heavy: [] },
+      fixture,
+      install: async () => ok(undefined),
+      mergeMain: async () => ok({ kind: "unchanged", mainRef: "main" }),
+      commandRunner: async () => ({
+        exitCode: 0,
+        output: "passed",
+        stdout: Buffer.from("passed"),
+        stderr: Buffer.alloc(0),
+      }),
+      narrate: (line) => narrated.push(line),
+    });
+    fixture.cleanup();
+
+    expect(result.exitCode).toBe(0);
+    expect(narrated).toContain("worktree demo/gone removed: cleared and on main");
+    expect(existsSync(gone.path)).toBe(false);
+    expect(narrated.some((line) => line.startsWith("worktree demo/busy kept: "))).toBe(true);
+    expect(existsSync(join(busy.path, "scratch.txt"))).toBe(true);
   });
 });

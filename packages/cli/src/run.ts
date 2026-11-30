@@ -42,6 +42,7 @@ import {
 } from "runner";
 import { parseFlag } from "./flags.ts";
 import type { CommandResult } from "./main.ts";
+import { removeLandedWorktrees } from "./removeLandedWorktrees.ts";
 import { substrateClientForRepository } from "./repositoryOrigin.ts";
 
 export async function runInterlockRun(
@@ -219,6 +220,15 @@ export async function runInterlockRun(
         message: `${node}: dependencies not cleared: ${unmet.join(", ")}.`,
       };
     }
+
+    await removeLandedWorktrees({
+      repoRoot,
+      worktreeRoot: localConfig.value.worktreeRoot,
+      projection: ledger.projection(),
+      nowWallMs: clock.now().wallMs,
+      atHand: { graph, node },
+      narrate,
+    });
 
     const declared: DeclaredNode = {
       acceptance: declaration.acceptance ?? "",
